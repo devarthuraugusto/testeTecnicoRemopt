@@ -7,9 +7,10 @@ import { popularProdutos } from "./seeders/produtos.js";
 import { Produto } from "./models/produto.js";
 
 
+Pedido.hasMany(ItemPedido, { foreignKey: 'pedidoId', as: 'itens' })
+ItemPedido.belongsTo(Produto, { foreignKey: 'produtoId', as: 'produto' })
 
-
-const app = express();
+export const app = express();
 app.use(express.json());
 const port = Number(process.env.PORT) || 3001;
 
@@ -28,6 +29,23 @@ app.get("/produtos", async (_req: Request, res: Response) => {
     });
     res.status(200).json(produtos);
 });
+
+app.get('/pedidos', async (_req, res) => {
+  const pedidos = await Pedido.findAll({
+    order: [['data', 'DESC'], ['id', 'DESC']],
+    include: [{
+      association: 'itens',
+      include: [{ association: 'produto', attributes: ['nome'] }],
+    }],
+  })
+
+  return res.json(pedidos)
+})
+
+
+class EstoqueInsuficienteError extends Error {}
+class ProdutoInexistenteError extends Error {}
+
 
 app.post(
   "/pedidos",
@@ -64,68 +82,79 @@ app.post(
     const produtosOrdenados = [...quantidadePorProduto].sort(
       ([idA], [idB]) => idA - idB,
     );
+    try {
+      const pedidoCriado = await sequelize.transaction(async (transacao) => {
+        const itens: {
+          produtoId: number;
+          quantidade: number;
+          precoUnitarioCentavos: number;
+        }[] = [];
+        let totalCentavos = 0;
 
-    const pedidoCriado = await sequelize.transaction(async (transacao) => {
-      const itens: {
-        produtoId: number;
-        quantidade: number;
-        precoUnitarioCentavos: number;
-      }[] = [];
-      let totalCentavos = 0;
+        for (const [produtoId, quantidade] of produtosOrdenados) {
+          const produto = await Produto.findByPk(produtoId, {
+            transaction: transacao,
+            lock: true,
+          });
 
-      for (const [produtoId, quantidade] of produtosOrdenados) {
-        const produto = await Produto.findByPk(produtoId, {
-          transaction: transacao,
-          lock: true,
-        });
+          if (!produto) {
+            throw new ProdutoInexistenteError(`Produto com ID ${produtoId} não encontrado.`);
+          }
 
-        if (!produto) {
-          throw new Error(`Produto com ID ${produtoId} não encontrado.`);
+          if (produto.estoque < quantidade) {
+            throw new EstoqueInsuficienteError(`Estoque insuficiente para ${produto.nome}.`);
+          }
+
+          const novoEstoque = produto.estoque - quantidade;
+          await produto.update(
+            { estoque: novoEstoque },
+            { transaction: transacao },
+          );
+
+          const precoUnitarioCentavos = produto.precoCentavos;
+          itens.push({ produtoId, quantidade, precoUnitarioCentavos });
+          totalCentavos += quantidade * precoUnitarioCentavos;
         }
 
-        if (produto.estoque < quantidade) {
-          throw new Error(`Estoque insuficiente para o produto com ID ${produtoId}.`);
-        }
-
-        const novoEstoque = produto.estoque - quantidade;
-        await produto.update(
-          { estoque: novoEstoque },
+        const pedido = await Pedido.create(
+          { totalCentavos },
           { transaction: transacao },
         );
 
-        const precoUnitarioCentavos = produto.precoCentavos;
-        itens.push({ produtoId, quantidade, precoUnitarioCentavos });
-        totalCentavos += quantidade * precoUnitarioCentavos;
+        const itensCriados = await ItemPedido.bulkCreate(
+          itens.map((item) => ({ ...item, pedidoId: pedido.id })),
+          { transaction: transacao, validate: true },
+        );
+
+        return { ...pedido.toJSON(), items: itensCriados };
+      });
+
+      return res.status(201).json(pedidoCriado);
+
+    } catch (erro) {
+      if (erro instanceof ProdutoInexistenteError) {
+        return res.status(404).json({ error: erro.message });
       }
-
-      const pedido = await Pedido.create(
-        { totalCentavos },
-        { transaction: transacao },
-      );
-
-      const itensCriados = await ItemPedido.bulkCreate(
-        itens.map((item) => ({ ...item, pedidoId: pedido.id })),
-        { transaction: transacao, validate: true },
-      );
-
-      return { ...pedido.toJSON(), items: itensCriados };
-    });
-
-    return res.status(201).json(pedidoCriado);
+      if (erro instanceof EstoqueInsuficienteError) {
+        return res.status(409).json({ error: erro.message });
+      }
+      throw erro;
+    }
   },
 );
 
 
-try {
-  await sequelize.authenticate();
-  await sequelize.sync();
-  await popularProdutos(); //Isso aqui é pra popular os produtos no bd automaticamente
-  app.listen(port, "0.0.0.0", () => {
-    console.log(`API disponível na porta ${port} com PostgreSQL conectado.`);
-  });
-} catch (error) {
-  console.error("Falha ao conectar ao PostgreSQL:", error);
-  await sequelize.close();
-  process.exitCode = 1;
-    }
-
+if (import.meta.main) {
+  try {
+    await sequelize.authenticate();
+    await sequelize.sync();
+    await popularProdutos(); //Isso aqui é pra popular os produtos no bd automaticamente
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`API disponível na porta ${port} com PostgreSQL conectado.`);
+    });
+  } catch (error) {
+    console.error("Falha ao conectar ao PostgreSQL:", error);
+    await sequelize.close();
+    process.exitCode = 1;
+  }
+}

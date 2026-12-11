@@ -7,5 +7,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
+COPY pedidos.test.mjs ./
+
 EXPOSE 3001
 CMD ["npm", "start"]
