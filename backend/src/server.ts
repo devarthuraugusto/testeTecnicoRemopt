@@ -1,8 +1,8 @@
 import express from "express";
 import type { Request, Response } from "express";
 import { sequelize } from "./config/database.js";
-import "./models/pedido.js";
-import "./models/itempedido.js";
+import { Pedido } from "./models/pedido.js";
+import { ItemPedido } from "./models/itempedido.js";
 import { popularProdutos } from "./seeders/produtos.js";
 import { Produto } from "./models/produto.js";
 
@@ -29,11 +29,13 @@ app.get("/produtos", async (_req: Request, res: Response) => {
     res.status(200).json(produtos);
 });
 
-app.post("/pedidos",
+app.post(
+  "/pedidos",
   async (
     req: Request<object, unknown, { items?: unknown } | null>,
     res: Response,
-  ) => { const items = req.body?.items;
+  ) => {
+    const items = req.body?.items;
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: "Envie pelo menos um item no pedido." });
@@ -63,7 +65,14 @@ app.post("/pedidos",
       ([idA], [idB]) => idA - idB,
     );
 
-    await sequelize.transaction(async (transacao) => {
+    const pedidoCriado = await sequelize.transaction(async (transacao) => {
+      const itens: {
+        produtoId: number;
+        quantidade: number;
+        precoUnitarioCentavos: number;
+      }[] = [];
+      let totalCentavos = 0;
+
       for (const [produtoId, quantidade] of produtosOrdenados) {
         const produto = await Produto.findByPk(produtoId, {
           transaction: transacao,
@@ -77,16 +86,32 @@ app.post("/pedidos",
         if (produto.estoque < quantidade) {
           throw new Error(`Estoque insuficiente para o produto com ID ${produtoId}.`);
         }
-        const novoEstoque = produto.estoque - quantidade;
 
+        const novoEstoque = produto.estoque - quantidade;
         await produto.update(
-        { estoque: novoEstoque },
-        { transaction: transacao },
+          { estoque: novoEstoque },
+          { transaction: transacao },
         );
+
+        const precoUnitarioCentavos = produto.precoCentavos;
+        itens.push({ produtoId, quantidade, precoUnitarioCentavos });
+        totalCentavos += quantidade * precoUnitarioCentavos;
       }
+
+      const pedido = await Pedido.create(
+        { totalCentavos },
+        { transaction: transacao },
+      );
+
+      const itensCriados = await ItemPedido.bulkCreate(
+        itens.map((item) => ({ ...item, pedidoId: pedido.id })),
+        { transaction: transacao, validate: true },
+      );
+
+      return { ...pedido.toJSON(), items: itensCriados };
     });
 
-    return res.status(200).json({ status: "estoque_validado" });
+    return res.status(201).json(pedidoCriado);
   },
 );
 
