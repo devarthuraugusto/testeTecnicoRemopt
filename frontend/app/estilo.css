@@ -1,0 +1,495 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #172d40;
+  --muted: #647383;
+  --paper: #f4f6f7;
+  --surface: #fff;
+  --line: #dce3e8;
+  --blue: #123f60;
+  --orange: #f2a13a;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Inter, Arial, sans-serif;
+}
+
+button {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+header,
+main {
+  max-width: 1280px;
+  margin: auto;
+  padding: 20px clamp(16px, 4vw, 56px);
+}
+
+header,
+nav,
+.filtros,
+.total,
+.controle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+header {
+  min-height: 84px;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--blue);
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.marca span {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--ink);
+  font-size: 19px;
+  font-style: italic;
+}
+
+.marca small {
+  align-self: end;
+  margin: 0 0 2px -5px;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.13em;
+}
+
+nav {
+  gap: 8px;
+}
+
+nav button {
+  border: 0;
+  border-radius: 22px;
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--muted);
+}
+
+nav button[aria-pressed="true"] {
+  background: #e2eaf0;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.faixa {
+  display: flex;
+  min-height: 220px;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 18px;
+  padding: 28px clamp(22px, 5vw, 68px);
+  background: var(--blue);
+  color: #fff;
+}
+
+.faixa > div {
+  position: relative;
+  z-index: 1;
+}
+
+.faixa > div > small,
+.sobretitulo {
+  color: #e9a94f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.faixa h1,
+h2,
+h3 {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.faixa h1 {
+  margin: 8px 0 4px;
+  font-size: clamp(42px, 5.5vw, 72px);
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+
+.faixa p {
+  margin: 12px 0 0;
+  color: #d5e0e8;
+  font-size: 16px;
+}
+
+.faixa > span {
+  margin-right: 5%;
+  color: var(--orange);
+  font-size: clamp(76px, 14vw, 170px);
+  line-height: 1;
+  transform: rotate(9deg);
+}
+
+.colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 26px;
+  margin-top: 32px;
+}
+
+.filtros {
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.filtros h2,
+aside h2,
+.historico h2 {
+  margin: 4px 0 0;
+  font-size: 29px;
+}
+
+.filtros .MuiTextField-root {
+  width: min(260px, 48%);
+  background: var(--surface);
+  border-radius: 8px;
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 17px;
+}
+
+.card,
+aside,
+.pedido {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.card {
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.card:hover {
+  box-shadow: 0 10px 24px #172d4014;
+  transform: translateY(-2px);
+}
+
+.foto {
+  position: relative;
+  display: grid;
+  height: 150px;
+  place-items: center;
+  background: #e8eef2;
+}
+
+.foto > span {
+  font-size: 76px;
+  filter: drop-shadow(0 7px 5px #172d4020);
+}
+
+.foto > small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  border-radius: 20px;
+  padding: 5px 8px;
+  background: #ffffffd9;
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.tom0 {
+  background: #e7eef1;
+}
+
+.tom1 {
+  background: #e8edf0;
+}
+
+.tom2 {
+  background: #edf0e7;
+}
+
+.tom3 {
+  background: #f1e9e1;
+}
+
+.dados {
+  display: grid;
+  gap: 6px;
+  padding: 17px;
+}
+
+.dados h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.descricao {
+  min-height: 18px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dados > small {
+  font-size: 11px;
+}
+
+.disponivel {
+  color: #39704e;
+}
+
+.indisponivel {
+  color: #a1483b;
+}
+
+.dados > strong {
+  margin: 4px 0 7px;
+  color: var(--blue);
+  font-size: 19px;
+}
+
+.controle {
+  min-height: 36px;
+  border: 1px solid #c8d4dc;
+  border-radius: 7px;
+}
+
+.controle button {
+  border: 0;
+  padding: 6px 13px;
+  background: transparent;
+  font-size: 17px;
+}
+
+.controle button:disabled {
+  opacity: 0.4;
+}
+
+aside {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  padding: 21px;
+}
+
+aside h2 {
+  margin-bottom: 10px;
+}
+
+aside > p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.linha,
+.total {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+
+.linha b {
+  font-size: 14px;
+}
+
+.linha p {
+  margin: 7px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.linha > button {
+  margin-top: 5px;
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  color: #9c4a3e;
+  font-size: 12px;
+}
+
+.total {
+  margin-top: 5px;
+  font-size: 15px;
+}
+
+.total b {
+  color: var(--blue);
+  font-size: 22px;
+}
+
+.MuiButton-root.MuiButton-root {
+  border-radius: 7px;
+  text-transform: none;
+  font-weight: 700;
+}
+
+.MuiButton-contained.MuiButton-contained:not(:disabled) {
+  background: var(--blue);
+}
+
+.MuiButton-contained.MuiButton-contained:not(:disabled):hover {
+  background: #0c3049;
+}
+
+.MuiButton-outlined.MuiButton-outlined:not(:disabled) {
+  border-color: #9aafbd;
+  color: var(--blue);
+}
+
+.nota-demo {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 11px;
+}
+
+.historico {
+  margin-top: 28px;
+}
+
+.pedido {
+  margin-top: 15px;
+  padding: 20px;
+}
+
+.pedido h3 {
+  margin: 0 0 8px;
+}
+
+.pedido time {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 800px) {
+  .colunas {
+    grid-template-columns: 1fr;
+  }
+
+  aside {
+    position: static;
+  }
+}
+
+@media (max-width: 540px) {
+  header,
+  main {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  header {
+    min-height: 72px;
+  }
+
+  .marca {
+    gap: 6px;
+    font-size: 16px;
+  }
+
+  .marca span {
+    width: 31px;
+    height: 31px;
+  }
+
+  nav {
+    gap: 0;
+  }
+
+  nav button {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .faixa {
+    min-height: 190px;
+    padding: 24px;
+  }
+
+  .faixa > span {
+    margin-right: -15px;
+    font-size: 78px;
+  }
+
+  .faixa p {
+    max-width: 230px;
+    font-size: 14px;
+  }
+
+  .filtros {
+    align-items: flex-end;
+  }
+
+  .filtros h2 {
+    font-size: 23px;
+  }
+
+  .filtros .MuiTextField-root {
+    width: 48%;
+  }
+
+  .grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .foto {
+    height: 112px;
+  }
+
+  .foto > span {
+    font-size: 58px;
+  }
+
+  .foto > small {
+    top: 8px;
+    left: 8px;
+    padding: 4px 6px;
+    font-size: 8px;
+  }
+
+  .dados {
+    padding: 12px;
+  }
+
+  .dados h3 {
+    font-size: 16px;
+  }
+
+  .descricao {
+    min-height: 32px;
+    font-size: 12px;
+  }
+}
