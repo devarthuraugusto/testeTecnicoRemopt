@@ -6,6 +6,7 @@ import {
   finalizarCompra,
   listarCompras,
   listarProdutos,
+  ErroPedido,
   type Compra,
   type Produto,
 } from '../lib/mercado'
@@ -66,6 +67,7 @@ export default function LojaEsportiva() {
   }
 
   const itens = produtos.filter(produto => carrinho[produto.id] > 0)
+  const estoqueInsuficiente = itens.some(produto => carrinho[produto.id] > produto.estoque)
   const total = itens.reduce(
     (soma, produto) =>
       soma + produto.precoCentavos * carrinho[produto.id],
@@ -84,12 +86,23 @@ export default function LojaEsportiva() {
         })),
       )
       setCarrinho({})
-      setAviso('Compra de demonstração concluída.')
+      setAviso('Pedido confirmado!')
       await atualizar()
     } catch (e) {
       setErro(
         e instanceof Error ? e.message : 'Falha ao finalizar a compra.',
       )
+
+      if (e instanceof ErroPedido && e.status === 409) {
+        try {
+          const produtosAtualizados = await listarProdutos()
+          setProdutos(produtosAtualizados)
+        } catch {
+          setErro(
+            `${e.message} Recarregue a página para atualizar o estoque.`,
+          )
+        }
+      }
     } finally {
       setOcupado(false)
     }
@@ -168,7 +181,7 @@ export default function LojaEsportiva() {
           <section className="historico">
             <h2>Histórico de pedidos</h2>
             {!compras.length && (
-              <p>Nenhum pedido registrado nesta sessão.</p>
+              <p>Nenhum pedido registrado.</p>
             )}
             {compras.map(compra => (
               <article className="pedido" key={compra.id}>
@@ -266,6 +279,9 @@ export default function LojaEsportiva() {
                     {moeda(carrinho[produto.id] * produto.precoCentavos)}
                   </p>
                   {controle(produto)}
+                  {carrinho[produto.id] > produto.estoque && (
+                    <p role="alert">Ajuste a quantidade. Estoque disponível: {produto.estoque}.</p>
+                  )}
                   <button
                     disabled={ocupado}
                     onClick={() =>
@@ -282,12 +298,11 @@ export default function LojaEsportiva() {
               <Button
                 fullWidth
                 variant="contained"
-                disabled={ocupado || !itens.length}
+                disabled={ocupado || !itens.length || estoqueInsuficiente}
                 onClick={comprar}
               >
                 Finalizar pedido
               </Button>
-              <small className="nota-demo">Catálogo de demonstração</small>
             </aside>
           </div>
         )}

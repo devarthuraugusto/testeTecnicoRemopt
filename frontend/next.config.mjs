@@ -5,6 +5,10 @@ const nextConfig = {
         source: '/api/produtos',
         destination: 'http://backend:3001/produtos',
       },
+      {
+        source: '/api/pedidos',
+        destination: 'http://backend:3001/pedidos',
+      },
     ]
   },
 }

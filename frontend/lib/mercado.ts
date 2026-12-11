@@ -22,9 +22,18 @@ export type Compra = {
   }[]
 }
 
-const compras: Compra[] = []
-const quantidadesSimuladas = new Map<number, number>()
-
+type PedidoAPI = {
+  id: number
+  data: string
+  totalCentavos: number
+  itens: {
+    quantidade: number
+    precoUnitarioCentavos: number
+    produto: {
+      nome: string
+    }
+  }[]
+}
 export async function listarProdutos(): Promise<Produto[]> {
   const resposta = await fetch('/api/produtos', { cache: 'no-store' })
 
@@ -32,65 +41,53 @@ export async function listarProdutos(): Promise<Produto[]> {
     throw new Error('Não foi possível carregar os produtos.')
   }
 
-  const produtos: Produto[] = await resposta.json()
-
-  return produtos.map(produto => ({
-    ...produto,
-    estoque: Math.max(
-      0,
-      produto.estoque - (quantidadesSimuladas.get(produto.id) ?? 0),
-    ),
-  }))
+  return resposta.json()
 }
 
 export async function listarCompras(): Promise<Compra[]> {
-  return [...compras]
+  const resposta = await fetch('/api/pedidos', {
+    cache: 'no-store',
+  })
+
+  if (!resposta.ok) {
+    throw new Error('Não foi possível carregar os pedidos.')
+  }
+
+  const pedidos: PedidoAPI[] = await resposta.json()
+
+  return pedidos.map(pedido => ({
+    id: pedido.id,
+    data: pedido.data,
+    total: pedido.totalCentavos,
+    itens: pedido.itens.map(item => ({
+      nome: item.produto.nome,
+      quantidade: item.quantidade,
+      subtotal: item.quantidade * item.precoUnitarioCentavos,
+    })),
+  }))
+}
+
+export class ErroPedido extends Error {
+  constructor(public readonly status: number, mensagem: string) {
+    super(mensagem)
+  }
 }
 
 export async function finalizarCompra(carrinho: Item[]): Promise<void> {
-  if (carrinho.length === 0) {
-    throw new Error('Seu carrinho está vazio.')
-  }
-
-  const produtos = await listarProdutos()
-  const quantidadePorProduto = new Map<number, number>()
-
-  for (const { produtoId, quantidade } of carrinho) {
-    if (!Number.isSafeInteger(quantidade) || quantidade < 1) {
-      throw new Error('A quantidade precisa ser um inteiro positivo.')
-    }
-
-    const anterior = quantidadePorProduto.get(produtoId) ?? 0
-    quantidadePorProduto.set(produtoId, anterior + quantidade)
-  }
-
-  const itens = Array.from(quantidadePorProduto, ([produtoId, quantidade]) => {
-    const produto = produtos.find(item => item.id === produtoId)
-
-    if (!produto) {
-      throw new Error(`Produto ${produtoId} não encontrado.`)
-    }
-
-    if (quantidade > produto.estoque) {
-      throw new Error(`Estoque insuficiente para ${produto.nome}.`)
-    }
-
-    return {
-      nome: produto.nome,
-      quantidade,
-      subtotal: produto.precoCentavos * quantidade,
-    }
+  const resposta = await fetch('/api/pedidos', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ items: carrinho }),
   })
 
-  for (const [produtoId, quantidade] of quantidadePorProduto) {
-    const anterior = quantidadesSimuladas.get(produtoId) ?? 0
-    quantidadesSimuladas.set(produtoId, anterior + quantidade)
-  }
+  if (!resposta.ok) {
+  const erro = await resposta.json().catch(() => null)
 
-  compras.unshift({
-    id: compras.length + 1,
-    data: new Date().toISOString(),
-    total: itens.reduce((soma, item) => soma + item.subtotal, 0),
-    itens,
-  })
+  throw new ErroPedido(
+    resposta.status,
+    erro?.error ?? 'Não foi possível finalizar o pedido.',
+  )
+}
 }
