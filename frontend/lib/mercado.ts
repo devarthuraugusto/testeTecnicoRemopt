@@ -5,43 +5,92 @@ export type Produto = {
   precoCentavos: number
   estoque: number
 }
-export type Item = { produtoId: number; quantidade: number }
-export type Compra = { id: number; data: string; total: number; itens: { nome: string; quantidade: number; subtotal: number }[] }
 
-const produtos: Produto[] = [
-  { id: 1, nome: 'Bola de Futebol', descricao: 'Bola de futebol de campo', precoCentavos: 8990, estoque: 160 },
-  { id: 2, nome: 'Bola de Basquete', descricao: 'Bola de basquete', precoCentavos: 9990, estoque: 85 },
-  { id: 3, nome: 'Bola de Vôlei', descricao: 'Bola de vôlei', precoCentavos: 7990, estoque: 23 },
-  { id: 4, nome: 'Bola de Futebol Americano', descricao: 'Bola de futebol americano', precoCentavos: 18000, estoque: 15 },
-  { id: 5, nome: 'Bola de Ping Pong', descricao: 'Bola de ping pong', precoCentavos: 1000, estoque: 300 },
-  { id: 6, nome: 'Bola de Tênis', descricao: 'Bola de tênis', precoCentavos: 4490, estoque: 75 },
-  { id: 7, nome: 'Bola de Baseball', descricao: 'Bola de baseball', precoCentavos: 5990, estoque: 12 },
-  { id: 8, nome: 'Bola de Boliche', descricao: 'Bola de boliche', precoCentavos: 20000, estoque: 1 },
-  { id: 9, nome: 'Bola de Futevôlei', descricao: 'Bola de futevôlei', precoCentavos: 11990, estoque: 0 },
-  { id: 10, nome: 'Bola de Futsal', descricao: 'Bola de futsal', precoCentavos: 7490, estoque: 2 }
-]
-const compras: Compra[] = []
-
-export async function listarProdutos() {
-  return produtos.map(produto => ({ ...produto }))
+export type Item = {
+  produtoId: number
+  quantidade: number
 }
 
-export async function listarCompras() {
+export type Compra = {
+  id: number
+  data: string
+  total: number
+  itens: {
+    nome: string
+    quantidade: number
+    subtotal: number
+  }[]
+}
+
+const compras: Compra[] = []
+const quantidadesSimuladas = new Map<number, number>()
+
+export async function listarProdutos(): Promise<Produto[]> {
+  const resposta = await fetch('/api/produtos', { cache: 'no-store' })
+
+  if (!resposta.ok) {
+    throw new Error('Não foi possível carregar os produtos.')
+  }
+
+  const produtos: Produto[] = await resposta.json()
+
+  return produtos.map(produto => ({
+    ...produto,
+    estoque: Math.max(
+      0,
+      produto.estoque - (quantidadesSimuladas.get(produto.id) ?? 0),
+    ),
+  }))
+}
+
+export async function listarCompras(): Promise<Compra[]> {
   return [...compras]
 }
 
-export async function finalizarCompra(carrinho: Item[]) {
-  if (!carrinho.length) throw new Error('Seu carrinho está vazio.')
-  const linhas = carrinho.map(({ produtoId, quantidade }) => {
-    const produto = produtos.find(p => p.id === produtoId)
-    if (!produto || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > produto.estoque)
-      throw new Error('Quantidade indisponível para ' + (produto?.nome ?? 'este produto') + '.')
-    return { produto, quantidade }
+export async function finalizarCompra(carrinho: Item[]): Promise<void> {
+  if (carrinho.length === 0) {
+    throw new Error('Seu carrinho está vazio.')
+  }
+
+  const produtos = await listarProdutos()
+  const quantidadePorProduto = new Map<number, number>()
+
+  for (const { produtoId, quantidade } of carrinho) {
+    if (!Number.isSafeInteger(quantidade) || quantidade < 1) {
+      throw new Error('A quantidade precisa ser um inteiro positivo.')
+    }
+
+    const anterior = quantidadePorProduto.get(produtoId) ?? 0
+    quantidadePorProduto.set(produtoId, anterior + quantidade)
+  }
+
+  const itens = Array.from(quantidadePorProduto, ([produtoId, quantidade]) => {
+    const produto = produtos.find(item => item.id === produtoId)
+
+    if (!produto) {
+      throw new Error(`Produto ${produtoId} não encontrado.`)
+    }
+
+    if (quantidade > produto.estoque) {
+      throw new Error(`Estoque insuficiente para ${produto.nome}.`)
+    }
+
+    return {
+      nome: produto.nome,
+      quantidade,
+      subtotal: produto.precoCentavos * quantidade,
+    }
   })
-  const itens = linhas.map(({ produto, quantidade }) => ({
-    nome: produto.nome, quantidade, subtotal: produto.precoCentavos * quantidade
-  }))
-  for (const { produto, quantidade } of linhas) produto.estoque -= quantidade
-  compras.unshift({ id: compras.length + 1, data: new Date().toISOString(),
-    total: itens.reduce((soma, item) => soma + item.subtotal, 0), itens })
+
+  for (const [produtoId, quantidade] of quantidadePorProduto) {
+    const anterior = quantidadesSimuladas.get(produtoId) ?? 0
+    quantidadesSimuladas.set(produtoId, anterior + quantidade)
+  }
+
+  compras.unshift({
+    id: compras.length + 1,
+    data: new Date().toISOString(),
+    total: itens.reduce((soma, item) => soma + item.subtotal, 0),
+    itens,
+  })
 }
